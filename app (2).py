@@ -21,7 +21,10 @@ def extract_text(name: str, data: bytes) -> str:
     if n.endswith(".pdf"):
         from pypdf import PdfReader
         r = PdfReader(io.BytesIO(data))
-        return "\n".join((p.extract_text() or "") for p in r.pages)
+        text = "\n".join((p.extract_text() or "") for p in r.pages)
+        if len(text.strip()) < 20:
+            raise ValueError("no readable text found (scanned/image-only PDF?). Try a text PDF or paste the text.")
+        return text
     if n.endswith(".docx"):
         import docx
         d = docx.Document(io.BytesIO(data))
@@ -466,8 +469,7 @@ with st.sidebar:
             errors.append(f"URL: {e}")
     if pasted.strip():
         parts.append("## Pasted text\n" + pasted)
-    for e in errors:
-        st.error(e)
+    st.session_state.errors = errors
 
     full = "\n\n".join(parts)
     new_src = re.sub(r"[ \t]+", " ", full).strip()[:max_chars] if full.strip() else None
@@ -482,6 +484,9 @@ with st.sidebar:
 
 # ---------------- Main ----------------
 st.header("Your notebook")
+st.caption("StudyLM v4")
+for _e in st.session_state.get("errors", []):
+    st.error(f"Could not read source: {_e}")
 
 FEATURES = [
     ("💬 Chat", chat), ("📖 Study guide", study_guide), ("📄 Briefing", briefing),
