@@ -1,6 +1,36 @@
 # StudyLM - SINGLE FILE VERSION (everything inside app.py, no other .py files needed)
+import importlib
+import importlib.util
+import subprocess
 import sys
 import types
+
+# ---- Self-installing dependencies: works even if requirements.txt is wrong or missing ----
+_NEEDED = {"groq": "groq", "pypdf": "pypdf", "docx": "python-docx", "bs4": "beautifulsoup4",
+           "requests": "requests", "gtts": "gTTS", "edge_tts": "edge-tts", "PIL": "Pillow"}
+
+
+def _missing():
+    return [pkg for mod, pkg in _NEEDED.items() if importlib.util.find_spec(mod) is None]
+
+
+def _ensure_packages():
+    todo = _missing()
+    if not todo or getattr(sys, "_studylm_tried", False):  # try only once per server process
+        return todo
+    sys._studylm_tried = True
+    for cmd in ([sys.executable, "-m", "pip", "install", "-q", *todo],
+                ["uv", "pip", "install", "--python", sys.executable, "-q", *todo]):
+        try:
+            subprocess.check_call(cmd, timeout=240)
+            break
+        except Exception:
+            continue
+    importlib.invalidate_caches()
+    return _missing()
+
+
+_STILL_MISSING = _ensure_packages()
 
 _MODULES = {}
 _MODULES['core'] = r'''
@@ -418,6 +448,11 @@ import re
 
 import streamlit as st
 
+try:
+    _STILL_MISSING
+except NameError:
+    _STILL_MISSING = []
+
 import audio_overview, briefing, chat, core, faq, flashcards, mindmap, quiz, study_guide, video_overview
 
 st.set_page_config(page_title="StudyLM", page_icon="📚", layout="wide")
@@ -426,6 +461,10 @@ st.set_page_config(page_title="StudyLM", page_icon="📚", layout="wide")
 def fetch_cached(u):
     return core.fetch_url(u)
 
+
+if _STILL_MISSING:
+    st.error("Could not auto-install: " + ", ".join(_STILL_MISSING) +
+             ". Add these names to requirements.txt in GitHub, then Reboot app.")
 
 MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
@@ -484,7 +523,7 @@ with st.sidebar:
 
 # ---------------- Main ----------------
 st.header("Your notebook")
-st.caption("StudyLM v4")
+st.caption("StudyLM v5")
 for _e in st.session_state.get("errors", []):
     st.error(f"Could not read source: {_e}")
 
