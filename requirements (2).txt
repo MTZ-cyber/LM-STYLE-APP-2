@@ -1,0 +1,9 @@
+streamlit>=1.36
+groq>=0.11
+pypdf>=4.0
+python-docx>=1.1
+requests>=2.31
+beautifulsoup4>=4.12
+gTTS>=2.5
+edge-tts>=6.1
+Pillow>=10.1
